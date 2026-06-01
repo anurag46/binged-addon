@@ -1,0 +1,71 @@
+require("dotenv").config();
+const express = require("express");
+const cors = require("cors");
+const axios = require("axios");
+
+const app = express();
+app.use(cors());
+
+const PORT = process.env.PORT || 7000;
+const BASE = process.env.BINGED_URL;
+
+// ========== MANIFEST ==========
+app.get("/manifest.json", (req, res) => {
+  res.json({
+    id: "binged.final",
+    version: "3.0.0",
+    name: "🔥 Binged Ultimate",
+    description: "Streaming addon (movies + series)",
+    types: ["movie", "series"],
+    resources: ["catalog", "stream"],
+    catalogs: [
+      { type: "movie", id: "binged_movies", name: "Binged Movies" },
+      { type: "series", id: "binged_series", name: "Binged Series" }
+    ]
+  });
+});
+
+// ========== CATALOG ==========
+app.get("/catalog/:type/:id.json", async (req, res) => {
+  const { type } = req.params;
+
+  try {
+    const response = await axios.get(`${BASE}/catalog/${type}`);
+
+    const metas = (response.data || []).map((item) => ({
+      id: String(item.id),
+      type,
+      name: item.title || "Unknown",
+      poster: item.poster || "https://via.placeholder.com/300x450"
+    }));
+
+    res.json({ metas });
+  } catch (e) {
+    console.log("Catalog error:", e.message);
+    res.json({ metas: [] });
+  }
+});
+
+// ========== STREAM ==========
+app.get("/stream/:type/:id.json", async (req, res) => {
+  const { type, id } = req.params;
+
+  try {
+    const response = await axios.get(`${BASE}/stream/${type}/${id}`);
+
+    const streams = (response.data?.streams || []).map((s) => ({
+      title: `▶ ${s.quality || "HD"} | Binged`,
+      url: s.url
+    }));
+
+    res.json({ streams });
+  } catch (e) {
+    console.log("Stream error:", e.message);
+    res.json({ streams: [] });
+  }
+});
+
+// ========== START ==========
+app.listen(PORT, () => {
+  console.log(`✅ Running on port ${PORT}`);
+});
